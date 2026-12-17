@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">امتیاز شمار</string>
+    <string name="app_name">ELC</string>
     <string name="app_subtitle">جدول امتیازات دو گروه</string>
     <string name="setup_card_title">تنظیم جدول بازی</string>
     <string name="setup_card_subtitle">نام دو گروه و امتیاز پایانی را مشخص کنید</string>

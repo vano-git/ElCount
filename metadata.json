@@ -1,5 +1,5 @@
 {
-  "name": "امتیاز شمار",
+  "name": "ELC",
   "description": "امتیاز شمار مدرن و مینیمال برای ثبت امتیاز دو گروه در دورهای مختلف بازی با تم تیره و فونت وزیرمتن",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

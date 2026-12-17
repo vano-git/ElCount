@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "EmtiazShomar"
+rootProject.name = "ELC"
 
 include(":app")

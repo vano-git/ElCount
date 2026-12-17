@@ -1,16 +1,19 @@
-name: Build Universal Android APK
+name: Build & Release ELC Universal APK
 
 on:
   push:
     branches: [ main, master ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
-  build:
-    name: Build Universal APK
+  build-release:
+    name: Build & Publish Release APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -39,6 +42,29 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Prepare release signing keystore
+        env:
+          SECRET_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASS: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
+          if [ -n "$SECRET_KEYSTORE" ] && [ -n "$SECRET_STORE_PASS" ] && [ -n "$SECRET_KEY_PASS" ]; then
+            echo "$SECRET_KEYSTORE" | base64 -d > "$KEYSTORE_FILE"
+            echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$SECRET_STORE_PASS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$SECRET_KEY_PASS" >> "$GITHUB_ENV"
+          else
+            rm -f "$KEYSTORE_FILE"
+            keytool -genkeypair -v -keystore "$KEYSTORE_FILE" \
+              -storepass android_ci_release -alias upload -keypass android_ci_release \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=ELC,O=ELC,C=US"
+            echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=android_ci_release" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=android_ci_release" >> "$GITHUB_ENV"
+          fi
+
       - name: Run unit tests
         run: |
           if [ -f ./gradlew ]; then
@@ -48,41 +74,35 @@ jobs:
             gradle :app:testDebugUnitTest
           fi
 
-      - name: Build Universal Debug APK
+      - name: Build Universal Release APK
         run: |
-          if [ -f ./gradlew ]; then
-            ./gradlew :app:assembleDebug
-          else
-            gradle :app:assembleDebug
-          fi
-          ls -lh app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Build Universal Release APK (when signing secrets are configured)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
-        env:
-          KEYSTORE_PATH: ${{ github.workspace }}/release-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$KEYSTORE_PATH"
           if [ -f ./gradlew ]; then
             ./gradlew :app:assembleRelease
           else
             gradle :app:assembleRelease
           fi
-          ls -lh app/build/outputs/apk/release/app-release.apk
+          cp app/build/outputs/apk/release/app-release.apk ELC-release.apk
+          ls -lh ELC-release.apk
 
-      - name: Upload Debug Universal APK
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: emtiaz-shomar-universal-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ELC-universal-release-apk
+          path: ELC-release.apk
           if-no-files-found: error
 
-      - name: Upload Release Universal APK
-        if: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: emtiaz-shomar-universal-release-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: ignore
+      - name: Publish APK to GitHub Releases
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG_NAME="${{ github.ref_name }}"
+          else
+            TAG_NAME="v1.0.${{ github.run_number }}"
+          fi
+          gh release create "$TAG_NAME" ELC-release.apk \
+            --title "ELC $TAG_NAME" \
+            --notes "ELC Universal Release APK" \
+            --latest || \
+          gh release upload "$TAG_NAME" ELC-release.apk --clobber
