@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -35,9 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -56,7 +52,6 @@ import com.example.ui.theme.ObsidianBackground
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianSurfaceElevated
 import com.example.ui.theme.TeamOneAccent
-import com.example.ui.theme.TeamTwoAccent
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.util.toPersianDigits
@@ -70,9 +65,6 @@ fun ScoreboardScreen(viewModel: ScoreboardViewModel) {
     BackHandler { viewModel.requestNewGameSetup() }
   }
 
-  val defaultOne = stringResource(R.string.group_one_default)
-  val defaultTwo = stringResource(R.string.group_two_default)
-
   Scaffold(
     containerColor = ObsidianBackground,
     contentWindowInsets = WindowInsets.safeDrawing,
@@ -81,26 +73,7 @@ fun ScoreboardScreen(viewModel: ScoreboardViewModel) {
       modifier =
         Modifier.fillMaxSize()
           .background(ObsidianBackground)
-          .drawBehind {
-            drawCircle(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(TeamOneAccent.copy(alpha = 0.08f), ObsidianBackground.copy(alpha = 0f)),
-                  center = Offset(size.width * 0.15f, size.height * 0.05f),
-                  radius = size.width * 0.7f,
-                )
-            )
-            drawCircle(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(TeamTwoAccent.copy(alpha = 0.07f), ObsidianBackground.copy(alpha = 0f)),
-                  center = Offset(size.width * 0.85f, size.height * 0.12f),
-                  radius = size.width * 0.65f,
-                )
-            )
-          }
-          .padding(innerPadding)
-          .imePadding(),
+          .padding(innerPadding),
       contentAlignment = Alignment.TopCenter,
     ) {
       Column(
@@ -108,7 +81,7 @@ fun ScoreboardScreen(viewModel: ScoreboardViewModel) {
           Modifier.fillMaxSize()
             .widthIn(max = 600.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
       ) {
         TopMinimalHeader(
           state = state,
@@ -128,24 +101,18 @@ fun ScoreboardScreen(viewModel: ScoreboardViewModel) {
             ) {
               SetupTableSection(
                 state = state,
-                onGroupOneNameChange = viewModel::onGroupOneNameChange,
-                onGroupTwoNameChange = viewModel::onGroupTwoNameChange,
+                onGroupOneAnimalSelect = viewModel::onGroupOneAnimalSelect,
+                onGroupTwoAnimalSelect = viewModel::onGroupTwoAnimalSelect,
                 onSwapGroupNames = viewModel::swapGroupNames,
-                onTargetScoreChange = viewModel::onTargetScoreInputChange,
-                onSelectPresetTarget = viewModel::selectPresetTarget,
-                onStartGame = {
-                  viewModel.startGame(
-                    defaultGroupOne = defaultOne,
-                    defaultGroupTwo = defaultTwo,
-                  )
-                },
+                onTargetScoreChange = viewModel::onTargetScoreChange,
+                onStartGame = viewModel::startGame,
               )
             }
           } else {
             ActiveScoreboardTable(
               state = state,
-              onRoundInputOneChange = viewModel::onRoundInputOneChange,
-              onRoundInputTwoChange = viewModel::onRoundInputTwoChange,
+              onRoundScoreOneChange = viewModel::onRoundScoreOneChange,
+              onRoundScoreTwoChange = viewModel::onRoundScoreTwoChange,
               onSubmitRound = viewModel::submitRound,
               onRoundClick = viewModel::openEditRound,
               onShowWinnerModal = viewModel::showWinnerModal,
@@ -171,8 +138,8 @@ fun ScoreboardScreen(viewModel: ScoreboardViewModel) {
   state.editingRound?.let { round ->
     EditRoundDialog(
       round = round,
-      groupOneName = state.groupOneName.ifBlank { defaultOne },
-      groupTwoName = state.groupTwoName.ifBlank { defaultTwo },
+      groupOneName = state.groupOneName,
+      groupTwoName = state.groupTwoName,
       onSave = { s1, s2 -> viewModel.updateRound(round.roundNumber, s1, s2) },
       onDelete = { viewModel.deleteRound(round.roundNumber) },
       onDismiss = viewModel::dismissEditRound,

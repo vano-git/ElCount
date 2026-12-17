@@ -23,9 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
@@ -44,17 +41,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,8 +76,8 @@ import com.example.util.toPersianDigits
 @Composable
 fun ActiveScoreboardTable(
   state: ScoreboardUiState,
-  onRoundInputOneChange: (String) -> Unit,
-  onRoundInputTwoChange: (String) -> Unit,
+  onRoundScoreOneChange: (Int) -> Unit,
+  onRoundScoreTwoChange: (Int) -> Unit,
   onSubmitRound: () -> Unit,
   onRoundClick: (ScoreRound) -> Unit,
   onShowWinnerModal: () -> Unit,
@@ -93,7 +85,6 @@ fun ActiveScoreboardTable(
   modifier: Modifier = Modifier,
 ) {
   val listState = rememberLazyListState()
-  val focusManager = LocalFocusManager.current
 
   LaunchedEffect(state.rounds.size) {
     if (state.rounds.isNotEmpty()) {
@@ -105,7 +96,6 @@ fun ActiveScoreboardTable(
     modifier = modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    // Winner Banner when finished
     AnimatedVisibility(visible = state.phase == GamePhase.FINISHED) {
       WinnerBanner(
         state = state,
@@ -114,7 +104,7 @@ fun ActiveScoreboardTable(
       )
     }
 
-    // Main Minimal Table Card
+    // Minimal Table Card
     Surface(
       shape = MaterialTheme.shapes.large,
       color = ObsidianSurface,
@@ -129,10 +119,10 @@ fun ActiveScoreboardTable(
         ) {
           Box(
             modifier =
-              Modifier.width(56.dp)
+              Modifier.width(52.dp)
                 .fillMaxHeight()
                 .background(ObsidianSurfaceElevated)
-                .padding(vertical = 14.dp),
+                .padding(vertical = 12.dp),
             contentAlignment = Alignment.Center,
           ) {
             Text(
@@ -176,12 +166,12 @@ fun ActiveScoreboardTable(
         // Scrollable Round Rows
         if (state.rounds.isEmpty()) {
           Box(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
             contentAlignment = Alignment.Center,
           ) {
             Column(
               horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(6.dp),
+              verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
               Text(
                 text = stringResource(R.string.empty_rounds_title),
@@ -200,7 +190,7 @@ fun ActiveScoreboardTable(
         } else {
           LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 360.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 280.dp),
           ) {
             items(
               items = state.rounds,
@@ -211,12 +201,12 @@ fun ActiveScoreboardTable(
                 isAlternate = round.roundNumber % 2 == 0,
                 onClick = { onRoundClick(round) },
               )
-              HorizontalDivider(thickness = 1.dp, color = ObsidianBorder.copy(alpha = 0.6f))
+              HorizontalDivider(thickness = 1.dp, color = ObsidianBorder.copy(alpha = 0.55f))
             }
           }
         }
 
-        // Active Round Input Row inside the Table (visible while PLAYING)
+        // Scroll-based Round Score Picker Row inside Table (no keyboard)
         if (state.phase == GamePhase.PLAYING) {
           if (state.rounds.isEmpty()) {
             HorizontalDivider(thickness = 1.dp, color = ObsidianBorder)
@@ -230,7 +220,7 @@ fun ActiveScoreboardTable(
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Box(
-                modifier = Modifier.width(56.dp).padding(vertical = 12.dp),
+                modifier = Modifier.width(52.dp).fillMaxHeight(),
                 contentAlignment = Alignment.Center,
               ) {
                 Text(
@@ -243,36 +233,33 @@ fun ActiveScoreboardTable(
 
               VerticalDivider(thickness = 1.dp, color = ObsidianBorder)
 
-              RoundScoreCellInput(
-                value = state.roundInputOne,
-                accentColor = TeamOneAccent,
-                onValueChange = onRoundInputOneChange,
-                keyboardOptions =
-                  KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Next,
-                  ),
-                keyboardActions =
-                  KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
-                testTag = "round_score_one_input",
-                modifier = Modifier.weight(1f),
-              )
+              Box(
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                SignedRoundScoreWheel(
+                  value = state.roundScoreOne,
+                  onValueChange = onRoundScoreOneChange,
+                  accentColor = TeamOneAccent,
+                  testTag = "round_score_one_wheel",
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              }
 
               VerticalDivider(thickness = 1.dp, color = ObsidianBorder)
 
-              RoundScoreCellInput(
-                value = state.roundInputTwo,
-                accentColor = TeamTwoAccent,
-                onValueChange = onRoundInputTwoChange,
-                keyboardOptions =
-                  KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Done,
-                  ),
-                keyboardActions = KeyboardActions(onDone = { onSubmitRound() }),
-                testTag = "round_score_two_input",
-                modifier = Modifier.weight(1f),
-              )
+              Box(
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                SignedRoundScoreWheel(
+                  value = state.roundScoreTwo,
+                  onValueChange = onRoundScoreTwoChange,
+                  accentColor = TeamTwoAccent,
+                  testTag = "round_score_two_wheel",
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              }
             }
 
             AnimatedVisibility(visible = state.roundErrorResId != null) {
@@ -282,7 +269,7 @@ fun ActiveScoreboardTable(
                   style = MaterialTheme.typography.bodySmall,
                   color = ErrorRose,
                   textAlign = TextAlign.Center,
-                  modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                  modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
                 )
               }
             }
@@ -321,11 +308,11 @@ fun ActiveScoreboardTable(
           modifier =
             Modifier.fillMaxWidth()
               .height(IntrinsicSize.Min)
-              .background(ObsidianSurfaceHigh.copy(alpha = 0.65f)),
+              .background(ObsidianSurfaceHigh.copy(alpha = 0.55f)),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Box(
-            modifier = Modifier.width(56.dp).padding(vertical = 12.dp),
+            modifier = Modifier.width(52.dp).padding(vertical = 12.dp),
             contentAlignment = Alignment.Center,
           ) {
             Text(
@@ -403,7 +390,7 @@ private fun TeamScoreHeaderColumn(
 
   val headerBg =
     when {
-      isWinner -> softColor.copy(alpha = 0.7f)
+      isWinner -> softColor.copy(alpha = 0.65f)
       else -> ObsidianSurfaceElevated
     }
 
@@ -414,13 +401,13 @@ private fun TeamScoreHeaderColumn(
     Box(
       modifier =
         Modifier.fillMaxWidth()
-          .height(if (isWinner) 4.dp else 3.dp)
+          .height(if (isWinner) 3.dp else 2.dp)
           .background(if (isWinner) VictoryGold else accentColor)
     )
     Column(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(6.dp),
+      verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
       Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -431,7 +418,7 @@ private fun TeamScoreHeaderColumn(
             painter = painterResource(R.drawable.ic_crown),
             contentDescription = stringResource(R.string.winner_badge),
             tint = VictoryGold,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(15.dp),
           )
         }
         Text(
@@ -446,7 +433,7 @@ private fun TeamScoreHeaderColumn(
 
       Text(
         text = formatSignedPersian(total),
-        style = MaterialTheme.typography.displaySmall,
+        style = MaterialTheme.typography.headlineLarge,
         fontWeight = FontWeight.Bold,
         color = if (isWinner) VictoryGold else accentColor,
       )
@@ -456,7 +443,7 @@ private fun TeamScoreHeaderColumn(
         color = if (isWinner) VictoryGold else accentColor,
         trackColor = ObsidianSurfaceHigh,
         strokeCap = StrokeCap.Round,
-        modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
       )
 
       val statusLabel =
@@ -496,13 +483,13 @@ private fun RoundTableRow(
       Modifier.fillMaxWidth()
         .height(IntrinsicSize.Min)
         .heightIn(min = 48.dp)
-        .background(if (isAlternate) ObsidianSurfaceElevated.copy(alpha = 0.45f) else ObsidianSurface)
+        .background(if (isAlternate) ObsidianSurfaceElevated.copy(alpha = 0.4f) else ObsidianSurface)
         .clickable(onClick = onClick)
         .testTag("round_row_${round.roundNumber}"),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Box(
-      modifier = Modifier.width(56.dp).fillMaxHeight().padding(vertical = 12.dp),
+      modifier = Modifier.width(52.dp).fillMaxHeight().padding(vertical = 12.dp),
       contentAlignment = Alignment.Center,
     ) {
       Text(
@@ -543,60 +530,6 @@ private fun RoundTableRow(
 }
 
 @Composable
-private fun RoundScoreCellInput(
-  value: String,
-  accentColor: Color,
-  onValueChange: (String) -> Unit,
-  keyboardOptions: KeyboardOptions,
-  keyboardActions: KeyboardActions,
-  testTag: String,
-  modifier: Modifier = Modifier,
-) {
-  Box(
-    modifier = modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    Surface(
-      shape = MaterialTheme.shapes.small,
-      color = ObsidianSurface,
-      border = BorderStroke(1.dp, ObsidianBorder),
-      modifier = Modifier.fillMaxWidth(),
-    ) {
-      BasicTextField(
-        value = value.toPersianDigits(),
-        onValueChange = onValueChange,
-        singleLine = true,
-        textStyle =
-          MaterialTheme.typography.titleMedium.copy(
-            color = TextPrimary,
-            textAlign = TextAlign.Center,
-            fontWeight = FontWeight.SemiBold,
-          ),
-        cursorBrush = SolidColor(accentColor),
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        modifier =
-          Modifier.fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 11.dp)
-            .testTag(testTag),
-        decorationBox = { innerTextField ->
-          Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (value.isEmpty()) {
-              Text(
-                text = stringResource(R.string.score_input_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextMuted,
-              )
-            }
-            innerTextField()
-          }
-        },
-      )
-    }
-  }
-}
-
-@Composable
 private fun WinnerBanner(
   state: ScoreboardUiState,
   onShowDetails: () -> Unit,
@@ -613,7 +546,7 @@ private fun WinnerBanner(
   Surface(
     shape = MaterialTheme.shapes.large,
     color = VictoryGoldSoft,
-    border = BorderStroke(1.dp, VictoryGold.copy(alpha = 0.55f)),
+    border = BorderStroke(1.dp, VictoryGold.copy(alpha = 0.5f)),
     modifier =
       Modifier.fillMaxWidth()
         .clip(MaterialTheme.shapes.large)
@@ -621,7 +554,7 @@ private fun WinnerBanner(
         .testTag("winner_banner"),
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -629,7 +562,7 @@ private fun WinnerBanner(
         painter = painterResource(R.drawable.ic_trophy),
         contentDescription = null,
         tint = VictoryGold,
-        modifier = Modifier.size(28.dp),
+        modifier = Modifier.size(26.dp),
       )
 
       Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -5,13 +5,14 @@ import androidx.lifecycle.ViewModelProvider
 import com.example.R
 import com.example.data.InMemoryMatchStorage
 import com.example.data.MatchStorage
+import com.example.model.DEFAULT_ANIMAL_NAMES
 import com.example.model.GamePhase
+import com.example.model.MAX_ROUND_SCORE
+import com.example.model.MIN_ROUND_SCORE
 import com.example.model.SavedMatchData
 import com.example.model.ScoreRound
 import com.example.model.ScoreboardUiState
 import com.example.model.WinnerResult
-import com.example.util.normalizeDigits
-import com.example.util.parseScoreInput
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,13 +27,18 @@ class ScoreboardViewModel(
 
   private fun initialStateFromStorage(): ScoreboardUiState {
     val saved = storage.load()
+    val g1Name =
+      saved.groupOneName.takeIf { it in DEFAULT_ANIMAL_NAMES } ?: DEFAULT_ANIMAL_NAMES[0]
+    val g2Name =
+      saved.groupTwoName.takeIf { it in DEFAULT_ANIMAL_NAMES } ?: DEFAULT_ANIMAL_NAMES[7]
+    val target = saved.targetScore.coerceIn(1, 9999)
     val g1Total = saved.rounds.sumOf { it.groupOneScore }
     val g2Total = saved.rounds.sumOf { it.groupTwoScore }
     val winner =
       ScoreboardUiState.computeWinner(
         groupOneTotal = g1Total,
         groupTwoTotal = g2Total,
-        targetScore = saved.targetScore,
+        targetScore = target,
         allowTiebreaker = saved.allowTiebreaker,
       )
     val resolvedPhase =
@@ -45,10 +51,10 @@ class ScoreboardViewModel(
       }
     return ScoreboardUiState(
       phase = resolvedPhase,
-      groupOneName = saved.groupOneName,
-      groupTwoName = saved.groupTwoName,
-      targetScoreInput = saved.targetScore.toString(),
-      targetScore = saved.targetScore,
+      groupOneName = g1Name,
+      groupTwoName = g2Name,
+      setupTargetScore = target,
+      targetScore = target,
       rounds = saved.rounds,
       allowTiebreaker = saved.allowTiebreaker,
       showWinnerDialog = resolvedPhase == GamePhase.FINISHED,
@@ -68,17 +74,19 @@ class ScoreboardViewModel(
     )
   }
 
-  fun onGroupOneNameChange(value: String) {
+  fun onGroupOneAnimalSelect(animal: String) {
+    if (animal !in DEFAULT_ANIMAL_NAMES) return
     _uiState.update { state ->
-      val next = state.copy(groupOneName = value.take(28), setupErrorResId = null)
+      val next = state.copy(groupOneName = animal, setupErrorResId = null)
       persist(next)
       next
     }
   }
 
-  fun onGroupTwoNameChange(value: String) {
+  fun onGroupTwoAnimalSelect(animal: String) {
+    if (animal !in DEFAULT_ANIMAL_NAMES) return
     _uiState.update { state ->
-      val next = state.copy(groupTwoName = value.take(28), setupErrorResId = null)
+      val next = state.copy(groupTwoName = animal, setupErrorResId = null)
       persist(next)
       next
     }
@@ -96,40 +104,28 @@ class ScoreboardViewModel(
     }
   }
 
-  fun onTargetScoreInputChange(value: String) {
-    val sanitized = value.normalizeDigits().filter { it.isDigit() }.take(6)
+  fun onTargetScoreChange(target: Int) {
+    val clamped = target.coerceIn(0, 9999)
     _uiState.update { state ->
-      state.copy(targetScoreInput = sanitized, setupErrorResId = null)
+      state.copy(setupTargetScore = clamped, setupErrorResId = null)
     }
   }
 
-  fun selectPresetTarget(target: Int) {
-    _uiState.update { state ->
-      state.copy(targetScoreInput = target.toString(), setupErrorResId = null)
-    }
-  }
-
-  fun startGame(defaultGroupOne: String, defaultGroupTwo: String) {
+  fun startGame() {
     val current = _uiState.value
-    val parsedTarget = parseScoreInput(current.targetScoreInput)
-    if (parsedTarget == null || parsedTarget <= 0) {
+    if (current.setupTargetScore <= 0) {
       _uiState.update { it.copy(setupErrorResId = R.string.error_invalid_target) }
       return
     }
-
-    val resolvedOne = current.groupOneName.trim().ifEmpty { defaultGroupOne }
-    val resolvedTwo = current.groupTwoName.trim().ifEmpty { defaultGroupTwo }
 
     _uiState.update { state ->
       val next =
         state.copy(
           phase = GamePhase.PLAYING,
-          groupOneName = resolvedOne,
-          groupTwoName = resolvedTwo,
-          targetScore = parsedTarget,
+          targetScore = state.setupTargetScore,
           rounds = emptyList(),
-          roundInputOne = "",
-          roundInputTwo = "",
+          roundScoreOne = 0,
+          roundScoreTwo = 0,
           setupErrorResId = null,
           roundErrorResId = null,
           showWinnerDialog = false,
@@ -140,39 +136,30 @@ class ScoreboardViewModel(
     }
   }
 
-  fun onRoundInputOneChange(value: String) {
-    val filtered = sanitizeSignedScoreInput(value)
-    _uiState.update { it.copy(roundInputOne = filtered, roundErrorResId = null) }
+  fun onRoundScoreOneChange(score: Int) {
+    val clamped = score.coerceIn(MIN_ROUND_SCORE, MAX_ROUND_SCORE)
+    _uiState.update { it.copy(roundScoreOne = clamped, roundErrorResId = null) }
   }
 
-  fun onRoundInputTwoChange(value: String) {
-    val filtered = sanitizeSignedScoreInput(value)
-    _uiState.update { it.copy(roundInputTwo = filtered, roundErrorResId = null) }
+  fun onRoundScoreTwoChange(score: Int) {
+    val clamped = score.coerceIn(MIN_ROUND_SCORE, MAX_ROUND_SCORE)
+    _uiState.update { it.copy(roundScoreTwo = clamped, roundErrorResId = null) }
   }
 
   fun submitRound() {
     val current = _uiState.value
     if (current.phase != GamePhase.PLAYING) return
 
-    val rawOne = current.roundInputOne.trim()
-    val rawTwo = current.roundInputTwo.trim()
-    if (rawOne.isEmpty() && rawTwo.isEmpty()) {
+    if (current.roundScoreOne == 0 && current.roundScoreTwo == 0) {
       _uiState.update { it.copy(roundErrorResId = R.string.error_empty_round) }
-      return
-    }
-
-    val scoreOne = if (rawOne.isEmpty()) 0 else parseScoreInput(rawOne)
-    val scoreTwo = if (rawTwo.isEmpty()) 0 else parseScoreInput(rawTwo)
-    if (scoreOne == null || scoreTwo == null) {
-      _uiState.update { it.copy(roundErrorResId = R.string.error_invalid_score) }
       return
     }
 
     val newRound =
       ScoreRound(
         roundNumber = current.rounds.size + 1,
-        groupOneScore = scoreOne,
-        groupTwoScore = scoreTwo,
+        groupOneScore = current.roundScoreOne,
+        groupTwoScore = current.roundScoreTwo,
       )
     val updatedRounds = current.rounds + newRound
     val g1Total = updatedRounds.sumOf { it.groupOneScore }
@@ -191,8 +178,8 @@ class ScoreboardViewModel(
         state.copy(
           phase = nextPhase,
           rounds = updatedRounds,
-          roundInputOne = "",
-          roundInputTwo = "",
+          roundScoreOne = 0,
+          roundScoreTwo = 0,
           roundErrorResId = null,
           showWinnerDialog = nextPhase == GamePhase.FINISHED,
         )
@@ -209,25 +196,20 @@ class ScoreboardViewModel(
     _uiState.update { it.copy(editingRound = null) }
   }
 
-  fun updateRound(roundNumber: Int, scoreOneRaw: String, scoreTwoRaw: String): Boolean {
-    val scoreOne = if (scoreOneRaw.trim().isEmpty()) 0 else parseScoreInput(scoreOneRaw)
-    val scoreTwo = if (scoreTwoRaw.trim().isEmpty()) 0 else parseScoreInput(scoreTwoRaw)
-    if (scoreOne == null || scoreTwo == null) {
-      return false
-    }
-
+  fun updateRound(roundNumber: Int, scoreOne: Int, scoreTwo: Int) {
+    val s1 = scoreOne.coerceIn(MIN_ROUND_SCORE, MAX_ROUND_SCORE)
+    val s2 = scoreTwo.coerceIn(MIN_ROUND_SCORE, MAX_ROUND_SCORE)
     _uiState.update { state ->
       val updatedRounds =
         state.rounds.map { round ->
           if (round.roundNumber == roundNumber) {
-            round.copy(groupOneScore = scoreOne, groupTwoScore = scoreTwo)
+            round.copy(groupOneScore = s1, groupTwoScore = s2)
           } else {
             round
           }
         }
       recalculatePhaseAndPersist(state.copy(rounds = updatedRounds, editingRound = null))
     }
-    return true
   }
 
   fun deleteRound(roundNumber: Int) {
@@ -287,8 +269,8 @@ class ScoreboardViewModel(
         state.copy(
           phase = GamePhase.PLAYING,
           rounds = emptyList(),
-          roundInputOne = "",
-          roundInputTwo = "",
+          roundScoreOne = 0,
+          roundScoreTwo = 0,
           roundErrorResId = null,
           editingRound = null,
           showWinnerDialog = false,
@@ -318,9 +300,10 @@ class ScoreboardViewModel(
       val next =
         state.copy(
           phase = GamePhase.SETUP,
+          setupTargetScore = state.targetScore,
           rounds = emptyList(),
-          roundInputOne = "",
-          roundInputTwo = "",
+          roundScoreOne = 0,
+          roundScoreTwo = 0,
           setupErrorResId = null,
           roundErrorResId = null,
           editingRound = null,
@@ -331,18 +314,6 @@ class ScoreboardViewModel(
       persist(next)
       next
     }
-  }
-
-  private fun sanitizeSignedScoreInput(raw: String): String {
-    val normalized = raw.normalizeDigits()
-    val sb = StringBuilder()
-    normalized.forEachIndexed { index, ch ->
-      when {
-        ch.isDigit() && sb.length < 6 -> sb.append(ch)
-        ch == '-' && index == 0 && sb.isEmpty() -> sb.append('-')
-      }
-    }
-    return sb.toString()
   }
 
   class Factory(private val storage: MatchStorage) : ViewModelProvider.Factory {

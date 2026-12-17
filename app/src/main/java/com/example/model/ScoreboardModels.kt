@@ -1,5 +1,32 @@
 package com.example.model
 
+val DEFAULT_ANIMAL_NAMES: List<String> =
+  listOf(
+    "شیر",
+    "ببر",
+    "پلنگ",
+    "یوز",
+    "گرگ",
+    "روباه",
+    "خرس",
+    "عقاب",
+    "شاهین",
+    "جغد",
+    "کوسه",
+    "دلفین",
+    "نهنگ",
+    "اسب",
+    "گوزن",
+    "فیل",
+    "پاندا",
+    "پنگوئن",
+    "عقرب",
+    "طوطی",
+  )
+
+const val MIN_ROUND_SCORE = -100
+const val MAX_ROUND_SCORE = 500
+
 enum class GamePhase {
   SETUP,
   PLAYING,
@@ -21,8 +48,8 @@ data class ScoreRound(
 
 data class SavedMatchData(
   val phase: GamePhase = GamePhase.SETUP,
-  val groupOneName: String = "",
-  val groupTwoName: String = "",
+  val groupOneName: String = DEFAULT_ANIMAL_NAMES[0],
+  val groupTwoName: String = DEFAULT_ANIMAL_NAMES[7],
   val targetScore: Int = 100,
   val rounds: List<ScoreRound> = emptyList(),
   val allowTiebreaker: Boolean = false,
@@ -30,13 +57,13 @@ data class SavedMatchData(
 
 data class ScoreboardUiState(
   val phase: GamePhase = GamePhase.SETUP,
-  val groupOneName: String = "",
-  val groupTwoName: String = "",
-  val targetScoreInput: String = "100",
+  val groupOneName: String = DEFAULT_ANIMAL_NAMES[0],
+  val groupTwoName: String = DEFAULT_ANIMAL_NAMES[7],
+  val setupTargetScore: Int = 100,
   val targetScore: Int = 100,
   val rounds: List<ScoreRound> = emptyList(),
-  val roundInputOne: String = "",
-  val roundInputTwo: String = "",
+  val roundScoreOne: Int = 0,
+  val roundScoreTwo: Int = 0,
   val setupErrorResId: Int? = null,
   val roundErrorResId: Int? = null,
   val editingRound: ScoreRound? = null,

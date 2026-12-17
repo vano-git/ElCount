@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -26,19 +24,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -59,7 +55,6 @@ import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.VictoryGold
 import com.example.ui.theme.VictoryGoldSoft
 import com.example.util.formatSignedPersian
-import com.example.util.normalizeDigits
 import com.example.util.toPersianDigits
 import kotlin.math.abs
 
@@ -93,15 +88,14 @@ fun WinnerCelebrationDialog(
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
         Box(
-          modifier =
-            Modifier.size(64.dp).clip(CircleShape).background(VictoryGoldSoft),
+          modifier = Modifier.size(60.dp).clip(CircleShape).background(VictoryGoldSoft),
           contentAlignment = Alignment.Center,
         ) {
           Icon(
             painter = painterResource(R.drawable.ic_trophy),
             contentDescription = null,
             tint = VictoryGold,
-            modifier = Modifier.size(34.dp),
+            modifier = Modifier.size(32.dp),
           )
         }
 
@@ -134,7 +128,6 @@ fun WinnerCelebrationDialog(
           )
         }
 
-        // Final score comparison card
         Surface(
           shape = MaterialTheme.shapes.large,
           color = ObsidianSurfaceElevated,
@@ -294,13 +287,12 @@ fun EditRoundDialog(
   round: ScoreRound,
   groupOneName: String,
   groupTwoName: String,
-  onSave: (String, String) -> Boolean,
+  onSave: (Int, Int) -> Unit,
   onDelete: () -> Unit,
   onDismiss: () -> Unit,
 ) {
-  var scoreOneText by remember(round) { mutableStateOf(round.groupOneScore.toString()) }
-  var scoreTwoText by remember(round) { mutableStateOf(round.groupTwoScore.toString()) }
-  var showError by remember { mutableStateOf(false) }
+  var scoreOne by remember(round) { mutableIntStateOf(round.groupOneScore) }
+  var scoreTwo by remember(round) { mutableIntStateOf(round.groupTwoScore) }
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -314,43 +306,51 @@ fun EditRoundDialog(
       )
     },
     text = {
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        EditScoreField(
-          label = groupOneName,
-          value = scoreOneText,
-          accent = TeamOneAccent,
-          onValueChange = {
-            scoreOneText = sanitizeSigned(it)
-            showError = false
-          },
-          testTag = "edit_round_one_input",
-        )
-        EditScoreField(
-          label = groupTwoName,
-          value = scoreTwoText,
-          accent = TeamTwoAccent,
-          onValueChange = {
-            scoreTwoText = sanitizeSigned(it)
-            showError = false
-          },
-          testTag = "edit_round_two_input",
-        )
-        if (showError) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Column(
+          modifier = Modifier.weight(1f),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
           Text(
-            text = stringResource(R.string.error_invalid_score),
-            style = MaterialTheme.typography.bodySmall,
-            color = ErrorRose,
+            text = groupOneName,
+            style = MaterialTheme.typography.labelMedium,
+            color = TeamOneAccent,
+          )
+          SignedRoundScoreWheel(
+            value = scoreOne,
+            onValueChange = { scoreOne = it },
+            accentColor = TeamOneAccent,
+            testTag = "edit_round_one_wheel",
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+        Column(
+          modifier = Modifier.weight(1f),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text(
+            text = groupTwoName,
+            style = MaterialTheme.typography.labelMedium,
+            color = TeamTwoAccent,
+          )
+          SignedRoundScoreWheel(
+            value = scoreTwo,
+            onValueChange = { scoreTwo = it },
+            accentColor = TeamTwoAccent,
+            testTag = "edit_round_two_wheel",
+            modifier = Modifier.fillMaxWidth(),
           )
         }
       }
     },
     confirmButton = {
       Button(
-        onClick = {
-          if (!onSave(scoreOneText, scoreTwoText)) {
-            showError = true
-          }
-        },
+        onClick = { onSave(scoreOne, scoreTwo) },
         colors =
           ButtonDefaults.buttonColors(
             containerColor = TeamOneAccent,
@@ -378,40 +378,6 @@ fun EditRoundDialog(
       }
     },
   )
-}
-
-@Composable
-private fun EditScoreField(
-  label: String,
-  value: String,
-  accent: Color,
-  onValueChange: (String) -> Unit,
-  testTag: String,
-) {
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text(text = label, style = MaterialTheme.typography.labelMedium, color = accent)
-    Surface(
-      shape = MaterialTheme.shapes.small,
-      color = ObsidianSurfaceElevated,
-      border = BorderStroke(1.dp, ObsidianBorder),
-      modifier = Modifier.fillMaxWidth(),
-    ) {
-      BasicTextField(
-        value = value.toPersianDigits(),
-        onValueChange = onValueChange,
-        singleLine = true,
-        textStyle =
-          MaterialTheme.typography.titleMedium.copy(
-            color = TextPrimary,
-            textAlign = TextAlign.Center,
-            fontWeight = FontWeight.SemiBold,
-          ),
-        cursorBrush = SolidColor(accent),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth().padding(12.dp).testTag(testTag),
-      )
-    }
-  }
 }
 
 @Composable
@@ -458,16 +424,4 @@ fun ResetConfirmDialog(
       }
     },
   )
-}
-
-private fun sanitizeSigned(raw: String): String {
-  val normalized = raw.normalizeDigits()
-  val sb = StringBuilder()
-  normalized.forEachIndexed { index, ch ->
-    when {
-      ch.isDigit() && sb.length < 6 -> sb.append(ch)
-      ch == '-' && index == 0 && sb.isEmpty() -> sb.append('-')
-    }
-  }
-  return sb.toString()
 }

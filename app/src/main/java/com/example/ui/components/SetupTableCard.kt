@@ -4,12 +4,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,10 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
@@ -35,24 +28,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.model.DEFAULT_ANIMAL_NAMES
 import com.example.model.ScoreboardUiState
 import com.example.ui.theme.ErrorRose
 import com.example.ui.theme.ErrorRoseSoft
@@ -62,35 +49,27 @@ import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.ObsidianSurfaceElevated
 import com.example.ui.theme.ObsidianSurfaceHigh
 import com.example.ui.theme.TeamOneAccent
-import com.example.ui.theme.TeamOneSoft
 import com.example.ui.theme.TeamTwoAccent
-import com.example.ui.theme.TeamTwoSoft
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.util.toPersianDigits
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SetupTableSection(
   state: ScoreboardUiState,
-  onGroupOneNameChange: (String) -> Unit,
-  onGroupTwoNameChange: (String) -> Unit,
+  onGroupOneAnimalSelect: (String) -> Unit,
+  onGroupTwoAnimalSelect: (String) -> Unit,
   onSwapGroupNames: () -> Unit,
-  onTargetScoreChange: (String) -> Unit,
-  onSelectPresetTarget: (Int) -> Unit,
+  onTargetScoreChange: (Int) -> Unit,
   onStartGame: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val focusManager = LocalFocusManager.current
-  val defaultGroupOne = stringResource(R.string.group_one_default)
-  val defaultGroupTwo = stringResource(R.string.group_two_default)
-
   Column(
     modifier = modifier.fillMaxWidth(),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
       Text(
         text = stringResource(R.string.setup_card_title),
         style = MaterialTheme.typography.titleLarge,
@@ -98,12 +77,12 @@ fun SetupTableSection(
       )
       Text(
         text = stringResource(R.string.setup_card_subtitle),
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodySmall,
         color = TextSecondary,
       )
     }
 
-    // Modern minimal table with 2 editable group columns + round preview row
+    // Minimal 2-column table with scrollable animal wheels (20 default animals)
     Surface(
       shape = MaterialTheme.shapes.large,
       color = ObsidianSurface,
@@ -111,17 +90,17 @@ fun SetupTableSection(
       modifier = Modifier.fillMaxWidth(),
     ) {
       Column(modifier = Modifier.fillMaxWidth()) {
-        // Table Header Row: Round column | Group 1 column | Swap | Group 2 column
+        // Minimal table column headers
         Row(
           modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Box(
             modifier =
-              Modifier.width(56.dp)
+              Modifier.width(52.dp)
                 .fillMaxHeight()
                 .background(ObsidianSurfaceElevated)
-                .padding(vertical = 18.dp),
+                .padding(vertical = 12.dp),
             contentAlignment = Alignment.Center,
           ) {
             Text(
@@ -133,18 +112,18 @@ fun SetupTableSection(
 
           VerticalDivider(thickness = 1.dp, color = ObsidianBorder)
 
-          GroupHeaderInputCell(
-            label = stringResource(R.string.group_one_label),
-            value = state.groupOneName,
-            placeholder = defaultGroupOne,
-            accentColor = TeamOneAccent,
-            onValueChange = onGroupOneNameChange,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            keyboardActions =
-              KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
-            testTag = "group_one_input",
-            modifier = Modifier.weight(1f),
-          )
+          Column(
+            modifier = Modifier.weight(1f).background(ObsidianSurfaceElevated),
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(TeamOneAccent))
+            Text(
+              text = stringResource(R.string.group_one_label),
+              style = MaterialTheme.typography.labelMedium,
+              color = TeamOneAccent,
+              modifier = Modifier.padding(vertical = 10.dp),
+            )
+          }
 
           Box(
             modifier = Modifier.fillMaxHeight().background(ObsidianSurfaceElevated),
@@ -157,7 +136,7 @@ fun SetupTableSection(
             ) {
               Box(
                 modifier =
-                  Modifier.size(30.dp)
+                  Modifier.size(28.dp)
                     .clip(CircleShape)
                     .background(ObsidianSurfaceHigh)
                     .border(1.dp, ObsidianBorder, CircleShape),
@@ -167,70 +146,76 @@ fun SetupTableSection(
                   painter = painterResource(R.drawable.ic_swap),
                   contentDescription = stringResource(R.string.swap_groups),
                   tint = TextSecondary,
-                  modifier = Modifier.size(16.dp),
+                  modifier = Modifier.size(15.dp),
                 )
               }
             }
           }
 
-          GroupHeaderInputCell(
-            label = stringResource(R.string.group_two_label),
-            value = state.groupTwoName,
-            placeholder = defaultGroupTwo,
-            accentColor = TeamTwoAccent,
-            onValueChange = onGroupTwoNameChange,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            keyboardActions =
-              KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
-            testTag = "group_two_input",
-            modifier = Modifier.weight(1f),
-          )
+          Column(
+            modifier = Modifier.weight(1f).background(ObsidianSurfaceElevated),
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(TeamTwoAccent))
+            Text(
+              text = stringResource(R.string.group_two_label),
+              style = MaterialTheme.typography.labelMedium,
+              color = TeamTwoAccent,
+              modifier = Modifier.padding(vertical = 10.dp),
+            )
+          }
         }
 
         HorizontalDivider(thickness = 1.dp, color = ObsidianBorder)
 
-        // Minimal preview row showing how rounds will look inside the same table
+        // Animal Name Scrollable Wheels Row
         Row(
           modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Box(
-            modifier = Modifier.width(56.dp).padding(vertical = 12.dp),
+            modifier = Modifier.width(52.dp).fillMaxHeight(),
             contentAlignment = Alignment.Center,
           ) {
             Text(
               text = 1.toPersianDigits(),
               style = MaterialTheme.typography.labelLarge,
-              color = TextMuted,
+              color = TextMuted.copy(alpha = 0.6f),
             )
           }
+
           VerticalDivider(thickness = 1.dp, color = ObsidianBorder)
+
           Box(
-            modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
           ) {
-            Text(
-              text = 0.toPersianDigits(),
-              style = MaterialTheme.typography.titleMedium,
-              color = TextMuted.copy(alpha = 0.55f),
+            AnimalWheelCell(
+              selectedAnimal = state.groupOneName,
+              onSelectAnimal = onGroupOneAnimalSelect,
+              accentColor = TeamOneAccent,
+              testTag = "group_one_animal_wheel",
             )
           }
+
           VerticalDivider(thickness = 1.dp, color = ObsidianBorder)
+
           Box(
-            modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
           ) {
-            Text(
-              text = 0.toPersianDigits(),
-              style = MaterialTheme.typography.titleMedium,
-              color = TextMuted.copy(alpha = 0.55f),
+            AnimalWheelCell(
+              selectedAnimal = state.groupTwoName,
+              onSelectAnimal = onGroupTwoAnimalSelect,
+              accentColor = TeamTwoAccent,
+              testTag = "group_two_animal_wheel",
             )
           }
         }
       }
     }
 
-    // Target Final Score card
+    // Minimal Target Final Score Scroll Picker Card (no presets, no keyboard)
     Surface(
       shape = MaterialTheme.shapes.large,
       color = ObsidianSurface,
@@ -238,109 +223,49 @@ fun SetupTableSection(
       modifier = Modifier.fillMaxWidth(),
     ) {
       Column(
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Icon(
-            painter = painterResource(R.drawable.ic_flag_target),
-            contentDescription = null,
-            tint = TeamOneAccent,
-            modifier = Modifier.size(18.dp),
-          )
-          Text(
-            text = stringResource(R.string.target_score_label),
-            style = MaterialTheme.typography.titleSmall,
-            color = TextPrimary,
-          )
-        }
-
-        Surface(
-          shape = MaterialTheme.shapes.medium,
-          color = ObsidianSurfaceElevated,
-          border = BorderStroke(1.dp, ObsidianBorder),
           modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          BasicTextField(
-            value = state.targetScoreInput.toPersianDigits(),
-            onValueChange = onTargetScoreChange,
-            singleLine = true,
-            textStyle =
-              MaterialTheme.typography.headlineMedium.copy(
-                color = TextPrimary,
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Bold,
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Icon(
+              painter = painterResource(R.drawable.ic_flag_target),
+              contentDescription = null,
+              tint = TeamOneAccent,
+              modifier = Modifier.size(16.dp),
+            )
+            Text(
+              text = stringResource(R.string.target_score_label),
+              style = MaterialTheme.typography.titleSmall,
+              color = TextPrimary,
+            )
+          }
+
+          Text(
+            text =
+              stringResource(
+                R.string.selected_target_value,
+                state.setupTargetScore.toPersianDigits(),
               ),
-            cursorBrush = SolidColor(TeamOneAccent),
-            keyboardOptions =
-              KeyboardOptions(
-                keyboardType = KeyboardType.Number,
-                imeAction = ImeAction.Done,
-              ),
-            keyboardActions = KeyboardActions(onDone = { onStartGame() }),
-            modifier =
-              Modifier.fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-                .testTag("target_score_input"),
-            decorationBox = { innerTextField ->
-              Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (state.targetScoreInput.isEmpty()) {
-                  Text(
-                    text = stringResource(R.string.target_score_hint),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextMuted,
-                  )
-                }
-                innerTextField()
-              }
-            },
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = TeamOneAccent,
+            modifier = Modifier.testTag("selected_target_label"),
           )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text(
-            text = stringResource(R.string.quick_targets_label),
-            style = MaterialTheme.typography.labelMedium,
-            color = TextSecondary,
-          )
-          val presets = listOf(50, 100, 150, 300, 500, 1000)
-          FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            presets.forEach { preset ->
-              val selected = state.targetScoreInput == preset.toString()
-              Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (selected) TeamOneSoft else ObsidianSurfaceElevated,
-                border =
-                  BorderStroke(
-                    width = 1.dp,
-                    color = if (selected) TeamOneAccent else ObsidianBorder,
-                  ),
-                modifier =
-                  Modifier.minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onSelectPresetTarget(preset) }
-                    .testTag("preset_target_$preset"),
-              ) {
-                Box(
-                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                  contentAlignment = Alignment.Center,
-                ) {
-                  Text(
-                    text = preset.toPersianDigits(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (selected) TeamOneAccent else TextSecondary,
-                  )
-                }
-              }
-            }
-          }
-        }
+        MultiDigitTargetWheelPicker(
+          value = state.setupTargetScore,
+          onValueChange = onTargetScoreChange,
+          accentColor = TeamOneAccent,
+        )
       }
     }
 
@@ -354,7 +279,7 @@ fun SetupTableSection(
         ) {
           Text(
             text = stringResource(errorId),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = ErrorRose,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
           )
@@ -370,7 +295,7 @@ fun SetupTableSection(
           containerColor = TeamOneAccent,
           contentColor = ObsidianBackground,
         ),
-      modifier = Modifier.fillMaxWidth().height(54.dp).testTag("start_game_button"),
+      modifier = Modifier.fillMaxWidth().height(52.dp).testTag("start_game_button"),
     ) {
       Icon(
         imageVector = Icons.Filled.PlayArrow,
@@ -388,70 +313,26 @@ fun SetupTableSection(
 }
 
 @Composable
-private fun GroupHeaderInputCell(
-  label: String,
-  value: String,
-  placeholder: String,
+private fun AnimalWheelCell(
+  selectedAnimal: String,
+  onSelectAnimal: (String) -> Unit,
   accentColor: Color,
-  onValueChange: (String) -> Unit,
-  keyboardOptions: KeyboardOptions,
-  keyboardActions: KeyboardActions,
   testTag: String,
-  modifier: Modifier = Modifier,
 ) {
-  Column(
-    modifier = modifier.background(ObsidianSurfaceElevated),
-    horizontalAlignment = Alignment.CenterHorizontally,
-  ) {
-    Box(modifier = Modifier.fillMaxWidth().height(3.dp).background(accentColor))
-    Column(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-      Text(
-        text = label,
-        style = MaterialTheme.typography.labelSmall,
-        color = accentColor,
-      )
-      Surface(
-        shape = MaterialTheme.shapes.small,
-        color = ObsidianSurface,
-        border = BorderStroke(1.dp, ObsidianBorder),
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        BasicTextField(
-          value = value,
-          onValueChange = onValueChange,
-          singleLine = true,
-          textStyle =
-            MaterialTheme.typography.titleMedium.copy(
-              color = TextPrimary,
-              textAlign = TextAlign.Center,
-              fontWeight = FontWeight.SemiBold,
-            ),
-          cursorBrush = SolidColor(accentColor),
-          keyboardOptions = keyboardOptions,
-          keyboardActions = keyboardActions,
-          modifier =
-            Modifier.fillMaxWidth()
-              .padding(horizontal = 8.dp, vertical = 10.dp)
-              .testTag(testTag),
-          decorationBox = { innerTextField ->
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-              if (value.isEmpty()) {
-                Text(
-                  text = placeholder,
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = TextMuted,
-                  textAlign = TextAlign.Center,
-                )
-              }
-              innerTextField()
-            }
-          },
-        )
-      }
-    }
-  }
+  val selectedIndex = DEFAULT_ANIMAL_NAMES.indexOf(selectedAnimal).coerceAtLeast(0)
+  MinimalWheelPicker(
+    items = DEFAULT_ANIMAL_NAMES,
+    selectedIndex = selectedIndex,
+    onSelectedIndexChange = { idx ->
+      DEFAULT_ANIMAL_NAMES.getOrNull(idx)?.let(onSelectAnimal)
+    },
+    labelProvider = { it },
+    accentColor = accentColor,
+    itemHeight = 40.dp,
+    visibleCount = 3,
+    selectedTextStyle = MaterialTheme.typography.titleMedium,
+    unselectedTextStyle = MaterialTheme.typography.bodySmall,
+    testTag = testTag,
+    modifier = Modifier.fillMaxWidth(),
+  )
 }
